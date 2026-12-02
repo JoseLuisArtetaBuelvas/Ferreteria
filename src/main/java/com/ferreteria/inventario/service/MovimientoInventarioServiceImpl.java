@@ -1,7 +1,11 @@
 package com.ferreteria.inventario.service;
 
+import com.ferreteria.inventario.dto.PaginaResponse;
 import com.ferreteria.inventario.dto.movimiento.AjusteRequest;
 import com.ferreteria.inventario.dto.movimiento.EntradaRequest;
+import com.ferreteria.inventario.dto.movimiento.FiltroMovimientos;
+import com.ferreteria.inventario.dto.movimiento.KardexLineaResponse;
+import com.ferreteria.inventario.dto.movimiento.KardexResponse;
 import com.ferreteria.inventario.dto.movimiento.MovimientoResponse;
 import com.ferreteria.inventario.dto.movimiento.SalidaRequest;
 import com.ferreteria.inventario.entity.MovimientoInventario;
@@ -11,19 +15,27 @@ import com.ferreteria.inventario.exception.RecursoNoEncontradoException;
 import com.ferreteria.inventario.exception.ReglaNegocioException;
 import com.ferreteria.inventario.mapper.MovimientoMapper;
 import com.ferreteria.inventario.repository.MovimientoInventarioRepository;
+import com.ferreteria.inventario.repository.MovimientoSpecifications;
 import com.ferreteria.inventario.repository.ProductoRepository;
 import com.ferreteria.inventario.service.movimiento.CalculadoraMovimiento;
 import com.ferreteria.inventario.service.movimiento.SaldoInventario;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
 public class MovimientoInventarioServiceImpl implements MovimientoInventarioService {
+
+    /** El kardex se lee del movimiento más antiguo al más reciente. */
+    private static final Sort ORDEN_CRONOLOGICO = Sort.by("fecha").ascending().and(Sort.by("id").ascending());
 
     private final ProductoRepository productoRepository;
     private final MovimientoInventarioRepository movimientoRepository;
@@ -65,6 +77,46 @@ public class MovimientoInventarioServiceImpl implements MovimientoInventarioServ
         return movimientoRepository.findById(id)
                 .map(MovimientoMapper::aRespuesta)
                 .orElseThrow(() -> RecursoNoEncontradoException.porId("Movimiento", id));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PaginaResponse<MovimientoResponse> listar(FiltroMovimientos filtro, Pageable pagina) {
+        validarRangoFechas(filtro.desde(), filtro.hasta());
+        return PaginaResponse.de(movimientoRepository
+                .findAll(MovimientoSpecifications.con(filtro), pagina)
+                .map(MovimientoMapper::aRespuesta));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public KardexResponse obtenerKardex(Long productoId, LocalDate desde, LocalDate hasta) {
+        validarRangoFechas(desde, hasta);
+        Producto producto = productoRepository.findById(productoId)
+                .orElseThrow(() -> RecursoNoEncontradoException.porId("Producto", productoId));
+
+        List<KardexLineaResponse> lineas = movimientoRepository
+                .findAll(MovimientoSpecifications.con(new FiltroMovimientos(productoId, null, desde, hasta)),
+                        ORDEN_CRONOLOGICO)
+                .stream()
+                .map(MovimientoMapper::aLineaKardex)
+                .toList();
+
+        return new KardexResponse(
+                producto.getId(),
+                producto.getCodigo(),
+                producto.getNombre(),
+                producto.getUnidadMedida(),
+                producto.getStockActual(),
+                producto.getStockMinimo(),
+                producto.tieneStockBajo(),
+                producto.getCostoPromedio(),
+                MovimientoMapper.valor(producto.getStockActual(), producto.getCostoPromedio()),
+                desde,
+                hasta,
+                sumar(lineas, KardexLineaResponse::entrada),
+                sumar(lineas, KardexLineaResponse::salida),
+                lineas);
     }
 
     /**
@@ -122,6 +174,18 @@ public class MovimientoInventarioServiceImpl implements MovimientoInventarioServ
             throw new ReglaNegocioException("El producto " + producto.getCodigo() + " se maneja en "
                     + producto.getUnidadMedida() + " y no admite cantidades decimales");
         }
+    }
+
+    private void validarRangoFechas(LocalDate desde, LocalDate hasta) {
+        if (desde != null && hasta != null && desde.isAfter(hasta)) {
+            throw new ReglaNegocioException("La fecha 'desde' (" + desde + ") no puede ser posterior a 'hasta' ("
+                    + hasta + ")");
+        }
+    }
+
+    private static BigDecimal sumar(List<KardexLineaResponse> lineas,
+                                    Function<KardexLineaResponse, BigDecimal> campo) {
+        return lineas.stream().map(campo).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private String alertaStockBajo(Producto producto) {

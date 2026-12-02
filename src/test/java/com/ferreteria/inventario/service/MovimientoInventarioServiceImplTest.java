@@ -5,10 +5,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.ferreteria.inventario.dto.PaginaResponse;
 import com.ferreteria.inventario.dto.movimiento.AjusteRequest;
 import com.ferreteria.inventario.dto.movimiento.EntradaRequest;
+import com.ferreteria.inventario.dto.movimiento.FiltroMovimientos;
+import com.ferreteria.inventario.dto.movimiento.KardexLineaResponse;
+import com.ferreteria.inventario.dto.movimiento.KardexResponse;
 import com.ferreteria.inventario.dto.movimiento.MovimientoResponse;
 import com.ferreteria.inventario.dto.movimiento.SalidaRequest;
 import com.ferreteria.inventario.entity.MovimientoInventario;
@@ -23,8 +28,15 @@ import com.ferreteria.inventario.service.movimiento.CalculadoraAjuste;
 import com.ferreteria.inventario.service.movimiento.CalculadoraEntrada;
 import com.ferreteria.inventario.service.movimiento.CalculadoraSalida;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -205,6 +217,85 @@ class MovimientoInventarioServiceImplTest {
         servicio.registrarSalida(new SalidaRequest(3L, new BigDecimal("12.5"), null, null));
 
         assertThat(cable.getStockActual()).isEqualByComparingTo("87.5");
+    }
+
+    private MovimientoInventario movimientoGuardado(long id, TipoMovimiento tipo, String anterior,
+                                                    String resultante, String costoPromedio) {
+        MovimientoInventario movimiento = new MovimientoInventario();
+        movimiento.setId(id);
+        movimiento.setProducto(martillo);
+        movimiento.setTipo(tipo);
+        movimiento.setStockAnterior(new BigDecimal(anterior));
+        movimiento.setStockResultante(new BigDecimal(resultante));
+        movimiento.setCantidad(new BigDecimal(resultante).subtract(new BigDecimal(anterior)).abs());
+        movimiento.setCostoPromedioResultante(new BigDecimal(costoPromedio));
+        movimiento.setFecha(LocalDateTime.of(2026, 12, 1, 8, 0).plusHours(id));
+        return movimiento;
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void kardexConvierteCadaMovimientoEnEntradaOSalidaYTotaliza() {
+        productoExiste(martillo);
+        martillo.setStockActual(new BigDecimal("12"));
+        martillo.setCostoPromedio(new BigDecimal("21000"));
+        when(movimientoRepository.findAll(any(Specification.class), any(Sort.class))).thenReturn(List.of(
+                movimientoGuardado(1, TipoMovimiento.ENTRADA, "0", "15", "21000"),
+                movimientoGuardado(2, TipoMovimiento.SALIDA, "15", "11", "21000"),
+                movimientoGuardado(3, TipoMovimiento.AJUSTE, "11", "12", "21000")));
+
+        KardexResponse kardex = servicio.obtenerKardex(1L, null, null);
+
+        assertThat(kardex.codigo()).isEqualTo("HER-001");
+        assertThat(kardex.valorInventario()).isEqualByComparingTo("252000");
+        assertThat(kardex.stockBajo()).isFalse();
+        assertThat(kardex.totalEntradas()).isEqualByComparingTo("16");   // 15 de la compra + 1 sobrante
+        assertThat(kardex.totalSalidas()).isEqualByComparingTo("4");
+        assertThat(kardex.movimientos()).hasSize(3);
+
+        KardexLineaResponse ajuste = kardex.movimientos().get(2);
+        assertThat(ajuste.entrada()).isEqualByComparingTo("1");
+        assertThat(ajuste.salida()).isEqualByComparingTo("0");
+        assertThat(ajuste.saldo()).isEqualByComparingTo("12");
+        assertThat(ajuste.valorSaldo()).isEqualByComparingTo("252000");
+    }
+
+    @Test
+    void kardexDeProductoInexistenteLanzaNoEncontrado() {
+        when(productoRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> servicio.obtenerKardex(99L, null, null))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+    }
+
+    @Test
+    void rangoDeFechasInvertidoSeRechazaSinConsultar() {
+        LocalDate desde = LocalDate.of(2026, 12, 10);
+        LocalDate hasta = LocalDate.of(2026, 12, 1);
+
+        assertThatThrownBy(() -> servicio.listar(new FiltroMovimientos(null, null, desde, hasta),
+                PageRequest.of(0, 20)))
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasMessageContaining("no puede ser posterior");
+        assertThatThrownBy(() -> servicio.obtenerKardex(1L, desde, hasta))
+                .isInstanceOf(ReglaNegocioException.class);
+        verifyNoInteractions(movimientoRepository);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void listarDevuelveLaPaginaConvertidaADto() {
+        PageRequest pagina = PageRequest.of(0, 2);
+        when(movimientoRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(
+                new PageImpl<>(List.of(movimientoGuardado(1, TipoMovimiento.ENTRADA, "0", "15", "21000")), pagina, 3));
+
+        PaginaResponse<MovimientoResponse> respuesta =
+                servicio.listar(new FiltroMovimientos(1L, null, null, null), pagina);
+
+        assertThat(respuesta.contenido()).hasSize(1);
+        assertThat(respuesta.contenido().get(0).productoCodigo()).isEqualTo("HER-001");
+        assertThat(respuesta.totalElementos()).isEqualTo(3);
+        assertThat(respuesta.totalPaginas()).isEqualTo(2);
     }
 
     @Test

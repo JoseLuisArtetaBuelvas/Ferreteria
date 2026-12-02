@@ -3,12 +3,28 @@ package com.ferreteria.inventario.repository;
 import com.ferreteria.inventario.dto.ProductoMasMovidoResponse;
 import com.ferreteria.inventario.entity.MovimientoInventario;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 
-public interface MovimientoInventarioRepository extends JpaRepository<MovimientoInventario, Long> {
+public interface MovimientoInventarioRepository
+        extends JpaRepository<MovimientoInventario, Long>, JpaSpecificationExecutor<MovimientoInventario> {
 
     boolean existsByProductoId(Long productoId);
+
+    /** Trae el producto en la misma consulta para no hacer una consulta extra por cada fila (N+1). */
+    @Override
+    @EntityGraph(attributePaths = "producto")
+    Page<MovimientoInventario> findAll(Specification<MovimientoInventario> filtro, Pageable pagina);
+
+    @Override
+    @EntityGraph(attributePaths = "producto")
+    List<MovimientoInventario> findAll(Specification<MovimientoInventario> filtro, Sort orden);
 
     /**
      * Unidades realmente movidas por producto. Se usa la diferencia de stock de cada
@@ -30,5 +46,3 @@ public interface MovimientoInventarioRepository extends JpaRepository<Movimiento
             """)
     List<ProductoMasMovidoResponse> buscarProductosMasMovidos();
 }
-
-
