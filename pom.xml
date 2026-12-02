@@ -20,6 +20,8 @@
         <java.version>17</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <springdoc.version>3.2.1</springdoc.version>
+        <!-- H2 2.4 falla al evaluar CHECK ... IN (...) creados por otra conexión (la de Flyway). -->
+        <h2.version>2.3.232</h2.version>
     </properties>
 
     <dependencies>
