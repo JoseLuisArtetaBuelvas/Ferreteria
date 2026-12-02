@@ -89,9 +89,13 @@ src/main/java/com/ferreteria/inventario
 ├── dto/           Objetos de petición y respuesta (records con validaciones)
 ├── entity/        Entidades JPA (ya creadas)
 ├── exception/     Excepciones del negocio y manejador global de errores
+├── mapper/        Conversión de entidades a DTO
 ├── repository/    Repositorios Spring Data JPA (ya creados)
 └── service/       Lógica de negocio (interfaz + implementación)
 ```
+
+Para listados paginados use `PaginaResponse.de(pagina)` (`dto/PaginaResponse.java`), así todas
+las respuestas paginadas de la API tienen el mismo formato.
 
 ### Convenciones para los módulos
 
@@ -127,6 +131,36 @@ src/main/java/com/ferreteria/inventario
 - **Stock:** el stock y el costo promedio de un producto **solo** los modifica el módulo de
   movimientos. El CRUD de productos no los recibe en las peticiones.
 - **Pruebas:** cada servicio lleva pruebas unitarias con JUnit 5 y Mockito.
+
+## Endpoints
+
+### Movimientos de inventario
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/api/movimientos/entradas` | Compra: suma stock y recalcula el costo promedio ponderado |
+| POST | `/api/movimientos/salidas` | Venta: resta stock; responde 422 si no alcanza |
+| POST | `/api/movimientos/ajustes` | Conteo físico: el stock queda en la cantidad contada |
+| GET | `/api/movimientos/{id}` | Un movimiento |
+| GET | `/api/movimientos?productoId=&tipo=&desde=&hasta=&pagina=&tamano=` | Listado filtrado y paginado, del más reciente al más antiguo |
+| GET | `/api/movimientos/kardex/{productoId}?desde=&hasta=` | Kardex: saldo actual, valor del inventario y movimientos en orden cronológico |
+
+Ejemplo de entrada:
+
+```json
+POST /api/movimientos/entradas
+{ "productoId": 1, "cantidad": 10, "costoUnitario": 20000, "referencia": "FAC-1023", "motivo": "Compra" }
+```
+
+Reglas:
+
+- El stock nunca queda negativo.
+- Costo promedio ponderado: `(stock x costo promedio + cantidad x costo unitario) / (stock + cantidad)`.
+- Los productos por `UNIDAD`, `CAJA`, `PAQUETE` o `ROLLO` no admiten cantidades decimales;
+  por `METRO`, `KILOGRAMO`, `LITRO` o `GALON`, sí.
+- Un producto inactivo no admite movimientos.
+- Si el movimiento deja el stock en el mínimo o por debajo, la respuesta incluye `alerta`.
+  La regla está en `Producto.tieneStockBajo()` y la usan también los reportes.
 
 ## Módulos y responsables
 
