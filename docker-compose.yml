@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ferreteria-db
+    environment:
+      POSTGRES_DB: ${DB_NAME:-ferreteria}
+      POSTGRES_USER: ${DB_USER:-ferreteria}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-ferreteria}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - datos-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    container_name: ferreteria-api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-ferreteria}
+      DB_USER: ${DB_USER:-ferreteria}
+      DB_PASSWORD: ${DB_PASSWORD:-ferreteria}
+    ports:
+      - "${API_PORT:-8080}:8080"
+
+volumes:
+  datos-postgres:
