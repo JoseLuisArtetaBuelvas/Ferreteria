@@ -65,6 +65,21 @@ Hibernate solo **valida** que las entidades coincidan con las tablas (`ddl-auto:
 Si una entidad necesita un cambio en la base de datos, se agrega un script nuevo
 (`V3__descripcion.sql`); nunca se editan los scripts que ya están en `main`.
 
+## Diagramas
+
+Todos están en [`docs/diagramas`](docs/diagramas) en formato draw.io (`.drawio`).
+Se abren o importan en [app.diagrams.net](https://app.diagrams.net/) con *Archivo → Abrir desde → Dispositivo*.
+
+| Diagrama | Archivo |
+|---|---|
+| Casos de uso | `diagrama-casos-de-uso.drawio` |
+| Entidad-relación | `diagrama-entidad-relacion.drawio` |
+| Arquitectura | `diagrama-arquitectura.drawio` |
+| Componentes | `diagrama-componentes.drawio` |
+| Despliegue | `diagrama-despliegue.drawio` |
+| Clases del módulo de movimientos | `diagrama-clases-movimientos.drawio` |
+| Secuencia: registrar salida | `diagrama-secuencia-salida.drawio` |
+
 ## Estructura del proyecto
 
 ```
