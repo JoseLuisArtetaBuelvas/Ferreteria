@@ -1,0 +1,14 @@
+# Configuración para las pruebas: base de datos H2 en memoria en modo PostgreSQL,
+# así las pruebas no necesitan Docker ni un PostgreSQL instalado.
+spring:
+  datasource:
+    url: jdbc:h2:mem:ferreteria;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
