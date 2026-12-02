@@ -8,11 +8,110 @@ Proyecto colaborativo de la asignatura Ingeniería de Software.
 ## Tecnologías
 
 - Java 17
-- Spring Boot 3 (Spring Web, Spring Data JPA, Bean Validation)
-- PostgreSQL
-- JUnit 5 y Mockito
+- Spring Boot 4.1 (Spring Web MVC, Spring Data JPA, Bean Validation, Actuator)
+- PostgreSQL 16 y Flyway (migraciones)
+- Swagger UI (springdoc-openapi)
+- JUnit 5, Mockito y H2 (solo para pruebas)
 - Docker y Docker Compose
 - Postman
+
+## Cómo ejecutar
+
+### Con Docker (recomendado)
+
+Levanta PostgreSQL y la API juntos:
+
+```
+docker compose up --build
+```
+
+- API: http://localhost:8080
+- Swagger UI: http://localhost:8080/swagger-ui.html
+- Estado: http://localhost:8080/actuator/health
+
+Para cambiar usuario, contraseña o puertos, copie `.env.example` como `.env` y edítelo.
+
+### Desde el IDE
+
+1. Levante solo la base de datos: `docker compose up db`
+2. Ejecute `InventarioApplication` desde el IDE, o en consola:
+   - Windows: `.\mvnw.cmd spring-boot:run`
+   - Linux/Mac: `./mvnw spring-boot:run`
+
+### Pruebas
+
+No necesitan Docker ni PostgreSQL: usan H2 en memoria en modo PostgreSQL.
+
+```
+.\mvnw.cmd test
+```
+
+## Modelo de datos
+
+El diagrama entidad-relación está en
+[`docs/diagramas/diagrama-entidad-relacion.drawio`](docs/diagramas/diagrama-entidad-relacion.drawio)
+(se abre con [draw.io](https://app.diagrams.net/)).
+
+| Tabla | Descripción |
+|---|---|
+| `categoria` | Agrupa los productos (herramientas, tornillería, eléctricos...) |
+| `proveedor` | Empresa que surte productos |
+| `producto` | Artículo con su stock actual, stock mínimo, precio y costo promedio |
+| `movimiento_inventario` | Entradas, salidas y ajustes de cada producto (kardex) |
+
+El esquema lo crea **Flyway** con los scripts de `src/main/resources/db/migration`
+(`V1__esquema_inicial.sql` y `V2__datos_iniciales.sql`, con datos de ejemplo).
+Hibernate solo **valida** que las entidades coincidan con las tablas (`ddl-auto: validate`).
+Si una entidad necesita un cambio en la base de datos, se agrega un script nuevo
+(`V3__descripcion.sql`); nunca se editan los scripts que ya están en `main`.
+
+## Estructura del proyecto
+
+```
+src/main/java/com/ferreteria/inventario
+├── config/        Configuración (Swagger)
+├── controller/    Controladores REST (@RestController)
+├── dto/           Objetos de petición y respuesta (records con validaciones)
+├── entity/        Entidades JPA (ya creadas)
+├── exception/     Excepciones del negocio y manejador global de errores
+├── repository/    Repositorios Spring Data JPA (ya creados)
+└── service/       Lógica de negocio (interfaz + implementación)
+```
+
+### Convenciones para los módulos
+
+- **Capas:** el controlador recibe y devuelve DTO, nunca entidades. La lógica va en el
+  servicio; el controlador solo delega.
+- **Servicios:** una interfaz (`ProductoService`) y su implementación
+  (`ProductoServiceImpl`), inyectadas por constructor.
+- **Validaciones:** anotaciones de Bean Validation en los DTO (`@NotBlank`, `@Positive`...)
+  y `@Valid` en el controlador.
+- **Errores:** los servicios lanzan estas excepciones y el `GlobalExceptionHandler`
+  arma la respuesta JSON:
+
+  | Excepción | Código HTTP | Ejemplo |
+  |---|---|---|
+  | `RecursoNoEncontradoException.porId("Producto", id)` | 404 | El id no existe |
+  | `RecursoDuplicadoException` | 409 | Código, NIT o nombre repetido |
+  | `ReglaNegocioException` | 422 | Stock insuficiente, categoría con productos |
+
+  Formato de la respuesta de error:
+
+  ```json
+  {
+    "fecha": "2026-12-01T10:30:00",
+    "estado": 404,
+    "error": "Not Found",
+    "mensaje": "Producto con id 99 no existe",
+    "ruta": "/api/productos/99"
+  }
+  ```
+
+- **Rutas:** en plural y bajo `/api`: `/api/categorias`, `/api/proveedores`,
+  `/api/productos`, `/api/movimientos`, `/api/reportes`.
+- **Stock:** el stock y el costo promedio de un producto **solo** los modifica el módulo de
+  movimientos. El CRUD de productos no los recibe en las peticiones.
+- **Pruebas:** cada servicio lleva pruebas unitarias con JUnit 5 y Mockito.
 
 ## Módulos y responsables
 
@@ -34,11 +133,12 @@ Proyecto colaborativo de la asignatura Ingeniería de Software.
    ```
 2. Commits con [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/)
    (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `chore:`).
-3. Subir la rama y abrir un pull request hacia `main`:
+3. Antes de subir, verificar que las pruebas pasan: `.\mvnw.cmd test`
+4. Subir la rama y abrir un pull request hacia `main`:
    ```
    git push -u origin <tipo>/<tema>
    ```
-4. Nadie hace commits directos en `main`: todo entra por pull request.
+5. Nadie hace commits directos en `main`: todo entra por pull request.
 
 ### Orden de integración
 
