@@ -2,6 +2,10 @@ package com.ferreteria.inventario.repository;
 
 import com.ferreteria.inventario.entity.Producto;
 import org.springframework.data.jpa.repository.JpaRepository;
+import com.ferreteria.inventario.dto.ProductoStockBajoResponse;
+import com.ferreteria.inventario.dto.ValorInventarioCategoriaResponse;
+import java.util.List;
+import org.springframework.data.jpa.repository.Query;
 
 public interface ProductoRepository extends JpaRepository<Producto, Long> {
     boolean existsByCategoriaId(Long categoriaId);
