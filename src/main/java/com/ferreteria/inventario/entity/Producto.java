@@ -63,7 +63,7 @@ public class Producto {
     @Column(name = "stock_actual", nullable = false, precision = 12, scale = 2)
     private BigDecimal stockActual = BigDecimal.ZERO;
 
-    /** Por debajo de este valor el producto se reporta como stock bajo. */
+    /** Cuando el stock llega a este valor o menos, el producto se reporta con stock bajo. */
     @Column(name = "stock_minimo", nullable = false, precision = 12, scale = 2)
     private BigDecimal stockMinimo = BigDecimal.ZERO;
 
@@ -90,4 +90,9 @@ public class Producto {
     @UpdateTimestamp
     @Column(name = "fecha_actualizacion", nullable = false)
     private LocalDateTime fechaActualizacion;
+
+    /** Regla única de stock bajo, usada por movimientos y reportes. */
+    public boolean tieneStockBajo() {
+        return stockActual.compareTo(stockMinimo) <= 0;
+    }
 }
