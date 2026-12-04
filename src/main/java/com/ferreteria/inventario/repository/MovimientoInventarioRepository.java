@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface MovimientoInventarioRepository extends JpaRepository<MovimientoInventario, Long> {
 
+    boolean existsByProductoId(Long productoId);
+
     @Query("""
             SELECT new com.ferreteria.inventario.dto.ProductoMasMovidoResponse(
                 p.id,
