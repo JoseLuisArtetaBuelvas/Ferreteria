@@ -46,6 +46,19 @@ No necesitan Docker ni PostgreSQL: usan H2 en memoria en modo PostgreSQL.
 .\mvnw.cmd test
 ```
 
+### Colección de Postman
+
+En `docs/postman/` están la colección (`Ferreteria.postman_collection.json`) y el entorno
+(`Ferreteria-local.postman_environment.json`, con `baseUrl = http://localhost:8080`).
+
+1. Levantar la API con Docker.
+2. En Postman: *Import* → seleccionar los dos archivos → elegir el entorno `Ferreteria-local`.
+3. Ejecutar la carpeta **0. Flujo de demostración** con el *Collection Runner*. Crea sus propios
+   datos con un sufijo único, así que se puede repetir sin borrar la base, y guarda los ids que
+   usan las demás carpetas.
+4. Las carpetas 1 a 5 tienen todas las operaciones de cada módulo. Cada petición trae pruebas
+   del código HTTP esperado (incluidos los errores 400, 404, 409 y 422).
+
 ## Modelo de datos
 
 El diagrama entidad-relación está en
@@ -201,10 +214,10 @@ Reglas:
 
 | Integrante | Rol Scrum | Módulo | Rama |
 |---|---|---|---|
-| José Luis Arteta Buelvas | Scrum Master y Developer | Configuración inicial, diagramas y movimientos de inventario | `chore/configuracion-inicial`, `docs/diagramas`, `feat/movimientos-inventario` |
+| José Luis Arteta Buelvas | Scrum Master y Developer | Configuración inicial, diagramas, movimientos de inventario y colección de Postman | `chore/configuracion-inicial`, `docs/diagramas`, `feat/movimientos-inventario`, `test/coleccion-postman` |
 | Hector Luis Rodriguez Rico | Developer | Categorías y proveedores | `feature/categorias-proveedores` |
 | Luis Alberto Avena Suarez | Developer | Productos | `feat/productos` |
-| Yoiner Cesar Solis Riveira | Product Owner y Developer | Reportes y colección de Postman | `feat/reportes`, `test/coleccion-postman` |
+| Yoiner Cesar Solis Riveira | Product Owner y Developer | Reportes | `feat/reportes` |
 
 ## Flujo de trabajo con Git
 
@@ -233,3 +246,6 @@ Reglas:
 | 4 | #18 | `feat/reportes` |
 | 5 | #19 | `feat/productos` |
 | 6 | #20 | `feat/movimientos-inventario` |
+| 7 | #21 | `docs/nombres-integrantes` |
+| 8 | #22 | `docs/swagger-reportes` |
+| 9 | — | `test/coleccion-postman` |
