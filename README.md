@@ -134,6 +134,40 @@ las respuestas paginadas de la API tienen el mismo formato.
 
 ## Endpoints
 
+La documentación interactiva de todos los endpoints está en Swagger UI
+(`http://localhost:8080/swagger-ui.html`).
+
+### Categorías y proveedores
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/categorias?soloActivas=` | Lista las categorías por nombre |
+| GET | `/api/categorias/{id}` | Una categoría |
+| POST | `/api/categorias` | Crea una categoría; nombre único (409 si se repite) |
+| PUT | `/api/categorias/{id}` | Actualiza una categoría |
+| PATCH | `/api/categorias/{id}/estado?activo=` | Activa o desactiva |
+| DELETE | `/api/categorias/{id}` | Elimina; 422 si tiene productos |
+| GET, POST, PUT, PATCH, DELETE | `/api/proveedores` | Las mismas operaciones; el NIT es único (409 si se repite) |
+
+### Productos
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/productos?categoriaId=&soloActivos=&texto=` | Lista por nombre; `texto` busca en código o nombre |
+| GET | `/api/productos/{id}` | Un producto, con `stockBajo` |
+| POST | `/api/productos` | Crea un producto con stock 0; código único (409 si se repite) |
+| PUT | `/api/productos/{id}` | Actualiza el catálogo; no cambia stock ni costo promedio |
+| PATCH | `/api/productos/{id}/estado?activo=` | Activa o desactiva |
+| DELETE | `/api/productos/{id}` | Elimina; 422 si ya tiene movimientos (se debe desactivar) |
+
+### Reportes
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/reportes/stock-bajo` | Productos activos con stock en el mínimo o por debajo |
+| GET | `/api/reportes/valor-inventario-categoria` | Valor del inventario (stock x costo promedio) por categoría |
+| GET | `/api/reportes/productos-mas-movidos` | Unidades realmente movidas por producto, de mayor a menor |
+
 ### Movimientos de inventario
 
 | Método | Ruta | Descripción |
@@ -160,17 +194,17 @@ Reglas:
   por `METRO`, `KILOGRAMO`, `LITRO` o `GALON`, sí.
 - Un producto inactivo no admite movimientos.
 - Si el movimiento deja el stock en el mínimo o por debajo, la respuesta incluye `alerta`.
-  La regla está en `Producto.tieneStockBajo()` y la usan también los reportes.
+  La regla está en `Producto.tieneStockBajo()`; el reporte de stock bajo aplica la misma
+  condición (stock actual menor o igual al mínimo).
 
-## Módulos y responsables
+## Integrantes y responsables
 
-| Módulo | Rama | Responsable |
-|---|---|---|
-| Configuración inicial | `chore/configuracion-inicial` | Integrante 1 |
-| Categorías y proveedores | `feat/categorias-proveedores` | Integrante 2 |
-| Productos | `feat/productos` | Integrante 3 |
-| Movimientos de inventario | `feat/movimientos-inventario` | Integrante 1 |
-| Reportes y colección de Postman | `feat/reportes`, `test/coleccion-postman` | Integrante 4 |
+| Integrante | Rol Scrum | Módulo | Rama |
+|---|---|---|---|
+| José Luis Arteta Buelvas | Scrum Master y Developer | Configuración inicial, diagramas y movimientos de inventario | `chore/configuracion-inicial`, `docs/diagramas`, `feat/movimientos-inventario` |
+| Hector Luis Rodriguez Rico | Developer | Categorías y proveedores | `feature/categorias-proveedores` |
+| Luis Alberto Avena Suarez | Developer | Productos | `feat/productos` |
+| Yoiner Cesar Solis Riveira | Product Owner y Developer | Reportes y colección de Postman | `feat/reportes`, `test/coleccion-postman` |
 
 ## Flujo de trabajo con Git
 
@@ -191,7 +225,11 @@ Reglas:
 
 ### Orden de integración
 
-1. `chore/configuracion-inicial`
-2. `feat/productos` y `feat/categorias-proveedores` (en paralelo)
-3. `feat/movimientos-inventario`
-4. `feat/reportes` y `test/coleccion-postman`
+| Orden | Pull request | Rama |
+|---|---|---|
+| 1 | #1 | `chore/configuracion-inicial` |
+| 2 | #2 | `docs/diagramas` |
+| 3 | #17 | `feature/categorias-proveedores` |
+| 4 | #18 | `feat/reportes` |
+| 5 | #19 | `feat/productos` |
+| 6 | #20 | `feat/movimientos-inventario` |
